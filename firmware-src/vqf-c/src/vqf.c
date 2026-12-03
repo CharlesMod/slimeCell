@@ -70,12 +70,12 @@ void init_params(vqf_params_t *const params)
     params->magMaxRejectionTime = 60.0f;
     params->magRejectionFactor = 2.0f;
 
-    // slimeCell VQF-SC defaults: aggressive desk anomaly rejection + vertical drift feedback
-    params->magHeadingGateDeg = 8.0f;
+    // slimeCell VQF-SC v2 defaults: aggressive desk anomaly rejection + vertical drift tracking
+    params->magHeadingGateDeg = 7.5f;
     params->magGateDriftRateDps = 0.05f;
-    params->magHeadingRateThDps = 4.0f;
+    params->magHeadingRateThDps = 3.5f;
     params->magHardRejectEnabled = true;
-    params->magYawBiasGain = 0.01f;
+    params->magYawBiasGain = 0.015f;
 }
 
 static void vqf_fill_real(vqf_real_t *dst, size_t n, vqf_real_t val)
@@ -805,10 +805,11 @@ void updateMag(vqf_params_t *const params, vqf_state_t *const state, vqf_coeffs_
     // calculate correction angular rate to facilitate debugging
     state->lastMagCorrAngularRate = k * state->lastMagDisAngle / coeffs->magTs;
 
-    // slimeCell VQF-SC: ultra-conservative vertical (Earth-Z) gyro bias feedback from
-    // verified-clean magnetometer updates to track slow thermal yaw drift while upright.
+    // slimeCell VQF-SC: conservative vertical (Earth-Z) gyro bias feedback from
+    // verified-clean magnetometer updates to track thermal yaw drift while upright.
     if (params->magYawBiasGain > 0.0f && !state->magDistDetected && !state->restDetected
-            && state->magCleanLocked > 0.5f && trust > 0.8f && state->kMagInit == 0.0f) {
+            && state->magCleanLocked > 0.5f && state->magRejectTotalT <= 0.0f
+            && trust > 0.85f && state->kMagInit == 0.0f) {
         // Earth Z axis expressed in sensor frame is the 3rd row of R(accGyrQuat): [r31, r32, r33]
         vqf_real_t ez[3];
         ez[0] = 2.0f * (accGyrQuat[3] * accGyrQuat[1] - accGyrQuat[0] * accGyrQuat[2]);
@@ -817,7 +818,7 @@ void updateMag(vqf_params_t *const params, vqf_state_t *const state, vqf_coeffs_
 
         // Positive delta correction means gyro yaw rate was slightly too high (positive bias along +ez)
         vqf_real_t yawBiasStep = -params->magYawBiasGain * state->lastMagCorrAngularRate * coeffs->magTs;
-        vqf_real_t maxStep = 0.002f * (vqf_real_t)(M_PIf / 180.0f) * coeffs->magTs; // <= 0.002 deg/s per second
+        vqf_real_t maxStep = 0.006f * (vqf_real_t)(M_PIf / 180.0f) * coeffs->magTs; // <= 0.006 deg/s per second
         if (yawBiasStep > maxStep) yawBiasStep = maxStep;
         else if (yawBiasStep < -maxStep) yawBiasStep = -maxStep;
 

@@ -54,8 +54,8 @@ static void set_params()
 	init_params(&params);
 	params.biasClip = 5.0f;
 	params.tauMag = 10.0f; // best result for VQF from paper
-	// slimeCell VQF-SC tuning: preserve learned Z-axis gyro bias during upright play
-	// and apply aggressive desk magnetic anomaly rejection
+	// slimeCell VQF-SC v2 tuning: preserve learned Z-axis gyro bias during upright play,
+	// tight rest-bias threshold (prevents breathing/sway false-rest), and reject desk anomalies
 	params.biasForgettingTime = 240.0f;
 	params.biasSigmaInit = 2.0f;
 	params.biasSigmaMotion = 0.30f;
@@ -69,12 +69,12 @@ static void set_params()
 	params.restThGyr = 1.3f;
 	params.tauAcc = 4.2f;
 
-	// VQF-SC magnetic disturbance rejection & clean-mag vertical bias feedback
-	params.magHeadingGateDeg = 8.0f;
+	// VQF-SC v2 magnetic disturbance rejection & clean-mag vertical bias feedback
+	params.magHeadingGateDeg = 7.5f;
 	params.magGateDriftRateDps = 0.05f;
-	params.magHeadingRateThDps = 4.0f;
+	params.magHeadingRateThDps = 3.5f;
 	params.magHardRejectEnabled = true;
-	params.magYawBiasGain = 0.01f;
+	params.magYawBiasGain = 0.015f;
 }
 
 void vqf_init(float g_time, float a_time, float m_time)

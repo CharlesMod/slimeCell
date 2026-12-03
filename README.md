@@ -65,13 +65,19 @@ The firmware in `firmware-src/` is rebased onto upstream **`SlimeVR/SlimeVR-Trac
 * **Smooth Continuous Trust Weighting:** Replaces brittle binary thresholding with a smooth rational rolloff across norm, dip, and heading residuals.
 * **Thermal Z-Axis Drift Tracking:** Preserves learned vertical gyro bias during upright play (`biasVerticalForgettingFactor = 0.0001` vs. upstream `0.007056`) and feeds ultra-conservative vertical bias updates from verified-clean magnetometer periods.
 
-### Benchmark: Upstream SOTA VQF vs. slimeCell VQF-SC (`firmware-src/tests/fusion_bench.c`)
+### 4-Way Head-to-Head Benchmark (Yaw RMS / Max, plus Max Tilt)
 
-| Scenario | Upstream VQF (RMS / Max) | slimeCell VQF-SC (RMS / Max) |
-| --- | --- | --- |
-| **A: Prolonged Desk Distortion (3 min)** | 28.10° / 35.05° | **0.55° / 0.85°** |
-| **B: Stealth Azimuth-Only Desk (2 min)** | 23.80° / 32.01° | **0.39° / 1.27°** |
-| **E: 10-Min Mixed + Thermal + 2× Desk** | 9.71° / 27.04° | **0.24° / 0.84°** |
-| **F: 9D Upright + Thermal Z-Drift (10m)** | 0.54° / 2.21° | **0.38° / 0.59°** |
+Compiled and run head-to-head against exact upstream `SlimeVR/SlimeVR-Tracker-nRF` VQF, `jitingcn/SlimeVR-Tracker-nRF` VQF (`VQF_BOUNDED_OSCILLATION_REST`, Dec 2026), and `jitingcn/SlimeVR-Tracker-nRF` ABC-EqF (`eqf.c`, Dec 2026):
+
+| Scenario | Upstream VQF | `jitingcn` VQF | `jitingcn` ABC-EqF | **slimeCell VQF-SC v2** |
+| --- | --- | --- | --- | --- |
+| **A: Prolonged Desk (3m)** | 28.09° / 35.04° | 28.14° / 35.04° | 25.55° / 36.30° *(Tilt 3.84°)* | **1.01° / 1.16°** *(Tilt 0.06°)* |
+| **B: Stealth Azimuth-Only Desk (2m)** | 23.81° / 32.01° | 23.93° / 32.03° | 24.78° / 33.99° | **1.01° / 2.06°** *(Tilt 0.07°)* |
+| **C: Boot on Desk → Playspace (2m)** | 20.95° / 26.86° | 23.96° / 27.16° | 0.79° / 1.00° | **0.02° / 0.07°** |
+| **D: 6D Standing Breathing Sway (10m)** | 0.07° / 0.14° | **0.04° / 0.11°** | 0.49° / 0.88° | **0.13° / 0.25°** |
+| **E: 10m Mixed + Thermal + 2× Desk** | 9.77° / 27.16° | 10.40° / 29.24° | 8.67° / 33.56° *(Tilt 9.51°)* | **0.24° / 0.70°** *(Tilt 0.26°)* |
+| **F: 9D Upright + Thermal Z-Drift (10m)** | 1.33° / 2.50° | 0.50° / 0.89° | **0.04° / 0.17°** | **0.11° / 0.40°** |
+| **G: 3G Stomps + Desk Brush (2m)** | 20.56° / 32.40° | 21.71° / 34.30° | 17.51° / 35.85° *(Tilt 4.21°)* | **0.05° / 0.29°** *(Tilt 0.07°)* |
+| **H: 30m Endurance + 3× Desk + Thermal** | 14.99° / 32.24° | 14.96° / 32.17° | 10.91° / 38.96° *(Tilt 8.16°)* | **0.52° / 1.31°** *(Tilt 0.22°)* |
 
 GitHub Actions (`.github/workflows/build-firmware.yml`) automatically runs the C fusion benchmark and builds `slimeCell_V2_Tracker.uf2` and `slimeCell_V2_Tracker_SWD.hex` on every push.
