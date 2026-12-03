@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Charles Modrich
+# SPDX-License-Identifier: Apache-2.0
+
+identifier: slimecell_v2/nrf52840/uf2
+name: slimecell_v2_uf2
+vendor: charlesmod
+type: mcu
+arch: arm
+ram: 256
+flash: 1024
+toolchain:
+  - zephyr
+  - gnuarmemb
+  - xtools

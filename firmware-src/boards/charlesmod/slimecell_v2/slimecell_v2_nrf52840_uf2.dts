@@ -1,0 +1,5 @@
+// Copyright (c) 2026 Charles Modrich
+// SPDX-License-Identifier: Apache-2.0
+
+/dts-v1/;
+#include "slimecell_v2.dts"

@@ -1,0 +1,92 @@
+name: Build slimeCell Firmware & Fusion Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "firmware-src/**"
+      - ".github/workflows/build-firmware.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  ZEPHYR_SDK_VERSION: "0.17.0"
+  ZEPHYR_TOOLCHAIN_VARIANT: zephyr
+
+jobs:
+  fusion-benchmark:
+    name: Sensor Fusion Benchmark (VQF-SC)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run VQF-SC benchmark
+        run: |
+          gcc -O2 -Wall -Wextra -DUSE_SLIMECELL_TUNING \
+            firmware-src/tests/fusion_bench.c \
+            firmware-src/vqf-c/src/vqf.c \
+            -lm -o fusion_bench
+          ./fusion_bench
+
+  build-firmware:
+    name: Build ${{ matrix.board.filename }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        board:
+          - { boardname: "slimecell_v2/nrf52840/uf2", fileformat: "uf2", filename: "slimeCell_V2_Tracker" }
+          - { boardname: "slimecell_v2/nrf52840", fileformat: "hex", filename: "slimeCell_V2_Tracker_SWD" }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: zephyr-workspace/slimeCell
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git cmake ninja-build gperf ccache dfu-util device-tree-compiler wget \
+            python3-dev python3-pip python3-setuptools python3-wheel python3-venv \
+            xz-utils file make gcc gcc-multilib g++-multilib libmagic1
+
+      - name: Cache Zephyr SDK
+        id: cache-sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/zephyr-sdk-${{ env.ZEPHYR_SDK_VERSION }}
+          key: zephyr-sdk-${{ env.ZEPHYR_SDK_VERSION }}
+
+      - name: Install Zephyr SDK
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
+        run: |
+          wget -q https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${{ env.ZEPHYR_SDK_VERSION }}/zephyr-sdk-${{ env.ZEPHYR_SDK_VERSION }}_linux-x86_64_minimal.tar.xz
+          tar xf zephyr-sdk-${{ env.ZEPHYR_SDK_VERSION }}_linux-x86_64_minimal.tar.xz -C ~/
+          ~/zephyr-sdk-${{ env.ZEPHYR_SDK_VERSION }}/setup.sh -c -t arm-zephyr-eabi
+
+      - name: Setup West & Build
+        run: |
+          python3 -m venv ~/.venv
+          source ~/.venv/bin/activate
+          pip install --quiet west
+          cd zephyr-workspace
+          west init -l slimeCell/firmware-src
+          west update --narrow -o=--depth=1
+          west zephyr-export
+          pip install --quiet -r zephyr/scripts/requirements.txt
+          west build \
+            --board ${{ matrix.board.boardname }} \
+            --pristine=always slimeCell/firmware-src \
+            --build-dir slimeCell/firmware-src/build \
+            -- \
+            -DNCS_TOOLCHAIN_VERSION=NONE \
+            -DBOARD_ROOT=$(pwd)/slimeCell/firmware-src
+          mkdir -p Releases
+          cp slimeCell/firmware-src/build/firmware-src/zephyr/zephyr.${{ matrix.board.fileformat }} \
+            Releases/${{ matrix.board.filename }}.${{ matrix.board.fileformat }}
+
+      - name: Upload Firmware Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.board.filename }}
+          path: zephyr-workspace/Releases/${{ matrix.board.filename }}.${{ matrix.board.fileformat }}

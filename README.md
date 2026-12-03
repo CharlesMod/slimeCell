@@ -45,19 +45,33 @@ The `Enclosure/` directory includes printable `.stl` and `.3mf` files for:
 slimeCell/
 ├── docs/
 │   └── slimeCell_pcb_v2.png              # Rendered V2 PCB (top & bottom)
+├── firmware-src/                         # Rebased SlimeVR-Tracker-nRF + slimecell_v2 board + VQF-SC fusion
+│   ├── boards/charlesmod/slimecell_v2/   # Zephyr board definition matching V2 schematic
+│   ├── vqf-c/src/                        # Enhanced VQF-SC sensor fusion (mag anomaly rejection + drift tracking)
+│   └── tests/fusion_bench.c              # C physics benchmark comparing upstream VQF vs VQF-SC
 ├── PCB/
 │   ├── V1/                               # Oct 2024 — Schematic, Gerbers, BOM, PnP, STEP
 │   └── V2/                               # Nov 2024 — Schematic, Gerbers, BOM, PnP
-├── Firmware/
-│   ├── adafruit_nrf52840_bootloader-0.9.2_s140_6.1.1.hex
-│   ├── slimeCell.uf2
-│   ├── slimeCell111524Firmware.uf2
-│   └── slimeCellv3-12-3-24img.hex        # Latest firmware image (Dec 2024)
+├── Firmware/                             # Legacy Dec 2024 prebuilt binaries (.uf2 / .hex)
 └── Enclosure/                            # 3D printable shells, straps, cinch clips, dock & renders
 ```
 
-## Firmware
+## Firmware & Sensor Fusion (VQF-SC)
 
-Prebuilt binaries for the nRF52840 are located in `Firmware/`:
-1. Flash `adafruit_nrf52840_bootloader-0.9.2_s140_6.1.1.hex` via SWD (`SWDIO`, `SWDCLK`, `3V3`, `GND` pads on the bottom of the PCB, or using `ProgrammingDock.stl`).
-2. Flash the latest application image (`slimeCellv3-12-3-24img.hex` via SWD/programmer, or `slimeCell111524Firmware.uf2` over USB UF2 bootloader).
+The firmware in `firmware-src/` is rebased onto upstream **`SlimeVR/SlimeVR-Tracker-nRF`** with a dedicated **`slimecell_v2`** Zephyr board definition (`slimecell_v2/nrf52840/uf2` for USB UF2 flashing and `slimecell_v2/nrf52840` for SWD `.hex`) and an enhanced **`VQF-SC`** sensor fusion layer targeting indoor magnetic distortion and long-session yaw drift:
+
+* **Gyro-Consistent Heading Innovation Gating:** Rejects sudden magnetometer-vs-gyro azimuth swings (> 8° or > 4°/s) even when magnetic field norm and dip appear normal (defeats "stealth" azimuth-only desk distortion), while slowly relaxing the gate at 0.05°/s during rejection so genuine slow gyro drift still re-converges in a clean room.
+* **Hard Anomaly Rejection & Reference Protection:** Removes upstream VQF's 60 s fallback that pulls heading into a disturbed desk field, and prevents `magCandidate` from overwriting an established clean-room reference with a heading-inconsistent anomaly.
+* **Smooth Continuous Trust Weighting:** Replaces brittle binary thresholding with a smooth rational rolloff across norm, dip, and heading residuals.
+* **Thermal Z-Axis Drift Tracking:** Preserves learned vertical gyro bias during upright play (`biasVerticalForgettingFactor = 0.0001` vs. upstream `0.007056`) and feeds ultra-conservative vertical bias updates from verified-clean magnetometer periods.
+
+### Benchmark: Upstream SOTA VQF vs. slimeCell VQF-SC (`firmware-src/tests/fusion_bench.c`)
+
+| Scenario | Upstream VQF (RMS / Max) | slimeCell VQF-SC (RMS / Max) |
+| --- | --- | --- |
+| **A: Prolonged Desk Distortion (3 min)** | 28.10° / 35.05° | **0.55° / 0.85°** |
+| **B: Stealth Azimuth-Only Desk (2 min)** | 23.80° / 32.01° | **0.39° / 1.27°** |
+| **E: 10-Min Mixed + Thermal + 2× Desk** | 9.71° / 27.04° | **0.24° / 0.84°** |
+| **F: 9D Upright + Thermal Z-Drift (10m)** | 0.54° / 2.21° | **0.38° / 0.59°** |
+
+GitHub Actions (`.github/workflows/build-firmware.yml`) automatically runs the C fusion benchmark and builds `slimeCell_V2_Tracker.uf2` and `slimeCell_V2_Tracker_SWD.hex` on every push.
