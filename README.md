@@ -44,6 +44,7 @@ The `Enclosure/` directory includes printable `.stl` and `.3mf` files for:
 ```text
 slimeCell/
 ├── docs/
+│   ├── ARCHITECTURE_V3.md                # V3 3-board system spec (SPI IMU, IR sync, RP2350A+SC031GS hub)
 │   └── slimeCell_pcb_v2.png              # Rendered V2 PCB (top & bottom)
 ├── firmware-src/                         # Rebased SlimeVR-Tracker-nRF + slimecell_v2 board + VQF-SC fusion
 │   ├── boards/charlesmod/slimecell_v2/   # Zephyr board definition matching V2 schematic
